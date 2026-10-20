@@ -1,50 +1,95 @@
 import sys
 import os
 
+from exceptions import DSLError
 from parser import SceneConfig
-from render import TilePlayer
+from window import Window
+from render import Renderer
+
 
 def print_banner():
     print("DSL Tilemap Player")
 
 
+TILE_SIZE = 128
+SCENES_DIR = "scenes"
+
+def select_scene_intercative():
+    """Поиск папки со сценами и предлагает выбор пользователю."""
+    if not os.path.exists(SCENES_DIR):
+        os.makedirs(SCENES_DIR, exist_ok=True)
+
+    files = [f for f in os.listdir(SCENES_DIR) if f.endswith(".txt")]
+
+    if not files:
+        print(f"[ОШИБКА] В папке '{SCENES_DIR}' нет файлов сцен (.txt)!")
+        sys.exit(1)
+
+    print("\nДоступные экраны:")
+    for idx, filename in enumerate(files, start=1):
+        print(f"  [{idx}] {filename}")
+
+    while True:
+        choice = input(f"\nВыберите номер сцены (1-{len(files)}): ").strip()
+        if choice.isdigit() and 1 <= int(choice) <= len(files):
+            return os.path.join(SCENES_DIR, files[int(choice) - 1])
+        print("Некорректный ввод. Введите номер из списка.")
+
+
 def main():
     print_banner()
 
-    # Проверка существования файла
-    if len (sys.argv) > 1:
+    if len(sys.argv) > 1:
         script_path = sys.argv[1]
     else:
-        script_path = "scene.txt"
+        script_path = select_scene_intercative()
 
-    # Парсинг
     if not os.path.exists(script_path):
         print(f"[ОШИБКА] Файл сценария '{script_path}' не найден!")
-        print("Использование: python main.py <путь_к_файлу_сценария>")
         sys.exit(1)
 
+    # Парсинг
     try:
         config = SceneConfig.parse_script(script_path)
-        print(f"[INFO] Сценарий успешно разобран!")
-        print(f"       Размер сетки: {config.rows}x{config.cols}")
-        print(f"       Загружено правил тайлов: {len(config.tiles)}")
-
+        print(f"[ИНФО] Сценарий успешно разобран!")
+        print(f"Размер сетки: {config.rows}x{config.cols}")
+        print(f"Загружено тайлов: {len(config.tiles)}")
+    except DSLError as e:
+        print(f"\n[ОШИБКА DSL] {e}\n")
+        sys.exit(1)
     except Exception as e:
-        print(f"[ОШИБКА] Ошибка при парсинге файла:\n{e}")
+        print(f"\n[НЕПРЕДВИДЕННАЯ ОШИБКА] {e}\n")
         sys.exit(1)
 
-    # Запуск графического движка
+    # Инициализация графического окна и рендерера
     try:
-        print("[INFO] Инициализация графического движкаю...")
-        player = TilePlayer(config, script_path=script_path)
-        print("[INFO] Окно успешно создано. Запуск цикла рендеринга.")
-        player.run()
+        print("[ИНФО] Инициализация графического контекста...")
+        win_w = config.cols * TILE_SIZE
+        win_h = config.rows * TILE_SIZE
+        window = Window(win_w, win_h, title="DSL Tilemap Player")
+
+        render = Renderer(tile_size=TILE_SIZE)
+        render.setup_viewport(win_w, win_h)
+
+        scene_dir = os.path.dirname(os.path.abspath(script_path))
+        render.load_tileset(config.tiles)
+        print("[ИНФО] Окно успешно создано. Запуск цикла рендеринга.")
     except Exception as e:
         print(f"[ОШИБКА] Ошибка графического контекста:\n{e}")
         sys.exit(1)
 
-    print("[INFO] Программа завершила работу.")
+    # Основной цикл рендеринга
+    while not window.should_close():
+        window.poll_events()
+
+        render.begin_frame()
+        render.render_grid(config.grid, config.rows, config.cols)
+
+        window.swap_buffers()
+
+    window.close()
+    print("[ИНФО] Программа завершила работу.")
+
 
 if __name__ == "__main__":
     main()
-

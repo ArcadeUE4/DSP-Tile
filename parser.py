@@ -1,89 +1,182 @@
 import os
+from exceptions import (
+    DSLFileNotFoundError,
+    DSLEmptyScriptError,
+    DSLSyntaxError,
+    DSLDimensionMismatchError,
+    DSLResourceNotFoundError,
+    DSLUndefinedTileError,
+)
+
+class Tileset:
+    """Представление атласа тайлов"""
+    def __init__(self, name="default"):
+        self.name = name
+        self.tiles = {}  # {tile_id: full_texture_path}
+
+    @staticmethod
+    def load(file_path):
+        if not os.path.exists(file_path):
+            raise DSLFileNotFoundError(file_path)
+
+        tileset = Tileset(name=os.path.splitext(os.path.basename(file_path))[0])
+        base_dir = os.path.dirname(os.path.abspath(file_path))
+
+        raw_lines = []
+        with open(file_path, 'r', encoding='utf-8') as f:
+            for idx, line in enumerate(f, start=1):
+                clean = line.strip()
+                if clean and not clean.startswith('#'):
+                    raw_lines.append((idx, clean))
+
+        if not raw_lines:
+            raise DSLEmptyScriptError(file_path)
+
+        line_num, line = raw_lines[0]
+        tokens = line.split()
+        if tokens[0].lower() != 'tiles' or len(tokens) < 2:
+            raise DSLSyntaxError(line_num, "Атлас должен начинаться с директивы 'tiles <count>'.")
+        try:
+            count = int(tokens[1])
+        except ValueError:
+            raise DSLSyntaxError(line_num, f"Количество тайлов должно быть числом: '{tokens[1]}'")
+
+        if len(raw_lines) - 1 < count:
+            raise DSLSyntaxError(line_num, f"Ожидалось описаний тайлов: {count}, найдено {len(raw_lines) - 1}")
+
+        for i in range(1, count + 1):
+            t_line_num, t_line = raw_lines[i]
+            t_tokens = t_line.split()
+            if len(t_tokens) < 2:
+                raise DSLSyntaxError(t_line_num, "Команда 'tiles' требует указания: '<id> <path>'.")
+            try:
+                tile_id = int(t_tokens[0])
+            except ValueError:
+                raise DSLSyntaxError(t_line_num, f"ID тайла должен быть числом: '{t_tokens[0]}'")
+
+            # Берем путь по индексу 1, а не 0
+            tile_path = t_tokens[1]
+            full_path = tile_path if os.path.isabs(tile_path) else os.path.normpath(os.path.join(base_dir, tile_path))
+            
+            if not os.path.exists(full_path):
+                raise DSLResourceNotFoundError(t_line_num, tile_id, full_path)
+            
+            tileset.tiles[tile_id] = full_path
+
+        return tileset
+
 
 class SceneConfig:
-    def __init__(self, *args, **kwargs):
-        self.rows = 0
-        self.cols = 0
-        self.grid = []
-        self.tiles = {}  # {id: "path/to/img"}
+    def __init__(self, name="default", rows=0, cols=0, grid=None, tileset=None):
+        self.name = name
+        self.rows = rows
+        self.cols = cols
+        self.grid = grid if grid is not None else []
+        self.tiles = tileset if tileset is not None else {}
 
     @staticmethod
     def parse_script(file_path):
         if not os.path.exists(file_path):
-            raise FileNotFoundError(f"Файл '{file_path}' не существует.")
+            raise DSLFileNotFoundError(file_path)
 
-        config = SceneConfig()
-
+        config = SceneConfig(
+            name=os.path.splitext(os.path.basename(file_path))[0],
+            rows=0,
+            cols=0,
+            grid=[],
+            tileset={}
+        )
+        
+        base_dir = os.path.dirname(os.path.abspath(file_path))
+        raw_lines = []
         with open(file_path, 'r', encoding='utf-8') as f:
-            lines = [line.strip() for line in f if line.strip() and not line.strip().startswith('#')]
+            for idx, line in enumerate(f, start=1):
+                clean_line = line.strip()
+                if clean_line and not clean_line.startswith('#'):
+                    raw_lines.append((idx, clean_line)) 
 
-        if not lines:
-            raise ValueError("Файл сценария пуст")
+        if not raw_lines:
+            raise DSLEmptyScriptError(file_path)
 
         i = 0
-        while i < len(lines):
-            line = lines[i]
+        while i < len(raw_lines):
+            line_num, line = raw_lines[i]
             tokens = line.split()
-
-            if not tokens:
-                i += 1
-                continue
-
             command = tokens[0].lower()
 
-            # Парсинг Screen
+            # Экран
             if command == 'screen':
-                if len(tokens) < 3:
-                    raise ValueError(f"Ошибка в строке {i+1}: Команда Screen требует 2 аргумента (rows, cols)")
+                if len(tokens) >= 4:
+                    config.name = tokens[1]
+                    r_str, c_str = tokens[2], tokens[3]
+                elif len(tokens) == 3:
+                    r_str, c_str = tokens[1], tokens[2]
+                else:
+                    raise DSLSyntaxError(line_num, "Команда Screen требует аргументы: [name] <rows> <cols>")
 
-                config.rows = int(tokens[1])
-                config.cols = int(tokens[2])
+                try:
+                    config.rows = int(r_str)
+                    config.cols = int(c_str)
+                except ValueError:
+                    raise DSLSyntaxError(line_num, f"Размеры экрана должны быть целыми числами: '{r_str}', '{c_str}'")
+                
                 i += 1
 
+                
+                if i < len(raw_lines) and raw_lines[i][1].lower().startswith("tileset"):
+                    ts_line_num, ts_line = raw_lines[i]
+                    ts_tokens = ts_line.split()
+                    if len(ts_tokens) < 2:
+                        raise DSLSyntaxError(ts_line_num, "Команда 'tileset' требует указания пути: 'tileset <path>'.")
+                    
+                    tileset_path = ts_tokens[1]
+                    full_ts_path = tileset_path if os.path.isabs(tileset_path) else os.path.normpath(os.path.join(base_dir, tileset_path))
+                    tileset_obj = Tileset.load(full_ts_path)
+                    config.tiles = tileset_obj.tiles
+                    i += 1
+
+                # Считываем сетку
                 for r in range(config.rows):
-                    if i >= len(lines):
-                        raise ValueError(f"Недостаточно строк для сетки. Ожидалось {config.rows}, написано {r}")
+                    if i >= len(raw_lines):
+                        raise DSLDimensionMismatchError(line_num, config.rows, r, is_row=True)
 
-                    row_tokens = lines[i].split()
+                    grid_line_num, grid_line = raw_lines[i]
+                    row_tokens = grid_line.split()
+
                     if len(row_tokens) != config.cols:
-                        raise ValueError(
-                            f"Ошибка в строке {i+1}: Неверное количество элементов в строке сетки. "
-                            f"Ожидалось {config.cols}, получено {len(row_tokens)}."
-                        )
-
-                    row_data = [int(val) for val in row_tokens]
+                        raise DSLDimensionMismatchError(grid_line_num, config.cols, len(row_tokens), is_row=False)
+                    try:
+                        row_data = [int(val) for val in row_tokens]
+                    except ValueError:
+                        raise DSLSyntaxError(grid_line_num, "Элементы матрицы должны быть целочисленными")
                     config.grid.append(row_data)
                     i += 1
                 continue
 
-            # Чтение Tiles
-            elif command == 'tiles':
+            # Блок подключения атласа 
+            elif command == 'tileset':
                 if len(tokens) < 2:
-                    raise ValueError(f"Ошибка в строке {i+1}: Команда tiles требует указания количества (count).")
+                    raise DSLSyntaxError(line_num, "Команда 'tileset' требует указания пути: 'tileset <path>'.")
+                tileset_path = tokens[1]
+                full_ts_path = tileset_path if os.path.isabs(tileset_path) else os.path.normpath(os.path.join(base_dir, tileset_path))
 
-                count = int(tokens[1])
+                tileset_obj = Tileset.load(full_ts_path)
+                config.tiles = tileset_obj.tiles
                 i += 1
-
-                for t in range(count):
-                    if i >= len(lines):
-                        raise ValueError(f"Ошибка: Недостаточно строк для тайлов. Ожидалось '{count}', объявлено {t}")
-
-                    tile_tokens = lines[i].split()
-                    if len(tile_tokens) < 2:
-                        raise ValueError(f"Ошибка в строке {i+1}: Описание тайла должно быть формата '<id> <path>'.")
-
-                    tile_id = int(tile_tokens[0])
-                    tile_path = tile_tokens[1]
-                    config.tiles[tile_id] = tile_path
-                    i += 1
                 continue
 
-            i += 1
+            
+            raise DSLSyntaxError(line_num, f"Неизвестная команда или некорректная строка: '{tokens[0]}'")
 
         if config.rows == 0 or config.cols == 0:
-            raise ValueError("Ошибка: Блок 'Screen' не был найден или задан некорректно.")
+            raise DSLSyntaxError(1, "Сценарий не содержит блока 'Screen'.")
 
         if not config.tiles:
-            raise ValueError("Ошибка: Блок 'tiles' не содержал ни одного валидного тайла.")
+            raise DSLSyntaxError(1, "Сценарий не содержит директивы 'tileset'.")
 
+        for r_idx, row in enumerate(config.grid):
+            for c_idx, val in enumerate(row):
+                if val not in config.tiles:
+                    raise DSLUndefinedTileError(val, r_idx, c_idx)
+                
         return config
