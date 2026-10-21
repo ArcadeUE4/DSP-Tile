@@ -54,7 +54,7 @@ class Tileset:
             except ValueError:
                 raise DSLSyntaxError(t_line_num, f"ID тайла должен быть числом: '{t_tokens[0]}'")
 
-            # Берем путь по индексу 1, а не 0
+            
             tile_path = t_tokens[1]
             full_path = tile_path if os.path.isabs(tile_path) else os.path.normpath(os.path.join(base_dir, tile_path))
             
@@ -73,6 +73,8 @@ class SceneConfig:
         self.cols = cols
         self.grid = grid if grid is not None else []
         self.tiles = tileset if tileset is not None else {}
+
+        self.spawns = []
 
     @staticmethod
     def parse_script(file_path):
@@ -165,6 +167,32 @@ class SceneConfig:
                 i += 1
                 continue
 
+            elif command  == 'spawn':
+                if len(tokens) < 5:
+                    raise DSLSyntaxError(line_num, 
+                    "Команда 'spawn' требует аргументы: <type> <x> <y>")
+                entity_type = tokens[1].lower()
+                try:
+                    sx = float(tokens[2])
+                    sy = float(tokens[3])
+                except ValueError:
+                    raise DSLSyntaxError(line_num, f"Координаты спавна должны быть числами: '{tokens[2]}', '{tokens[3]}'")
+
+
+                anim_rel_path = tokens[4]
+                full_anim_path = (
+                    anim_rel_path if os.path.isabs(anim_rel_path)
+                    else os.path.normpath(os.path.join(base_dir, anim_rel_path))
+                )
+
+                config.spawns.append(
+                    {
+                        "type": entity_type,
+                        "x": sx,
+                        "y": sy
+                    })
+                i += 1
+                continue
             
             raise DSLSyntaxError(line_num, f"Неизвестная команда или некорректная строка: '{tokens[0]}'")
 
@@ -180,3 +208,37 @@ class SceneConfig:
                     raise DSLUndefinedTileError(val, r_idx, c_idx)
                 
         return config
+
+class DSLInterpreter:
+    """Интерпретатор команд предметно-ориентированного языка (DSL)."""
+
+    def __init__(self, renderer, tile_size: int = 128):
+        self.renderer = renderer
+        self.tile_size = tile_size
+
+    def interpret_scene(self, config, player_class, platform_class, animation_class):
+
+        created_entities = []
+        player_instance = None
+
+
+        for spawn_cmd in config.spawns:
+            entity_type = spawn_cmd["type"]
+            x = spawn_cmd["x"]
+            y = spawn_cmd["y"]
+            anim_path = spawn_cmd.get("anim_path")
+
+            
+            anim = animation_class.load(anim_path, self.renderer) if anim_path else None
+
+            if entity_type == "player":
+                player_instance = player_class(x=x, y=y, speed=300.0)
+                if anim:
+                    player_instance.set_animation(anim)
+                created_entities.append(player_instance)
+
+            elif entity_type == "platform":
+                platform = platform_class(x=x, y=y, animation=anim)
+                created_entities.append(platform)
+
+        return player_instance, created_entities

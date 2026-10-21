@@ -9,6 +9,8 @@ class Renderer:
         self.tile_size = tile_size
         self.loaded_textures = {}
 
+        self.entities = []
+
     def setup_viewport(self, width, height):
         """Настройка отографического окна для заданной области"""
         glViewport(0, 0, width, height)
@@ -58,6 +60,16 @@ class Renderer:
         for tile_id, full_path in tileset_dict.items():
             self.load_texture(tile_id, full_path)
 
+    def add_enitity(self, entity):
+        if entity not in self.entities:
+            self.entities.append(entity)
+
+    def remove_entity(self, entity):
+        if entity in self.entities:
+            self.entities.remove(entity)
+
+    def clear_entites(self):
+        self.entities.clear()
 
     def begin_frame(self, r=0.2, g=0.2, b=0.2, a=1.0):
         """Очиска экрана и подготовка к отрисовке кадра"""
@@ -87,3 +99,28 @@ class Renderer:
                 tex_id = self.loaded_textures.get(tile_id)
                 if tex_id:
                     self.draw_tile(c * self.tile_size, r * self.tile_size, tex_id)
+
+
+    def draw_entity(self, entity):
+        """Отрисовка сущности"""
+        tex_id = entity.get_texture()
+        if tex_id is None:
+            return
+
+
+        glBindTexture(GL_TEXTURE_2D, tex_id)
+        glColor4f(1.0, 1.0, 1.0, 1.0)
+
+        x, y = entity.x, entity.y
+        w, h = entity.width, entity.height
+
+        glBegin(GL_QUADS)
+        glTexCoord2f(0.0, 1.0); glVertex2f(x, y)
+        glTexCoord2f(1.0, 1.0); glVertex2f(x + w, y)
+        glTexCoord2f(1.0, 0.0); glVertex2f(x + w, y + h)
+        glTexCoord2f(0.0, 0.0); glVertex2f(x, y + h)
+        glEnd()
+
+    def render_entitites(self):
+        for entity in self.entities:
+            self.draw_entity(entity)

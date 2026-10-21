@@ -1,14 +1,18 @@
 import sys
 import os
+import glfw
 
 from exceptions import DSLError
 from parser import SceneConfig
 from window import Window
 from render import Renderer
+from animation import SpriteAnimation
+from entity import Player
+from scene_manager import SceneManager
 
 
 def print_banner():
-    print("DSL Tilemap Player")
+    print("Platformer Engine")
 
 
 TILE_SIZE = 128
@@ -78,8 +82,35 @@ def main():
         print(f"[ОШИБКА] Ошибка графического контекста:\n{e}")
         sys.exit(1)
 
+
+    frames_list = list(render.loaded_textures.values())
+    test_animation = SpriteAnimation(
+        frames = frames_list,
+        frame_duration = 0.2,
+        looping = True,
+        width = TILE_SIZE,
+        height = TILE_SIZE
+    )
+
+    player = Player(x=100, y=50.0, speed=300.0)
+    player.set_animation(player_anim)
+
+    floor_level = win_h
+
+    last_time = glfw.get_time()
+ 
+
     # Основной цикл рендеринга
     while not window.should_close():
+        current_time = glfw.get_get()
+        dt = current_time - last_time
+        last_time = current_time
+
+        player.handle_input(window._window)
+        player.update(dt, floor_y = floor_level)
+
+        test_animation.update(dt)
+
         window.poll_events()
 
         render.begin_frame()
