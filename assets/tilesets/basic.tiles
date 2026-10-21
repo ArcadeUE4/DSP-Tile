@@ -1,3 +1,4 @@
 tiles 2
 0 ../water.png
 1 ../black.png
+2 ../ground.png
