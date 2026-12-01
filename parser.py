@@ -8,12 +8,15 @@ from exceptions import (
     DSLUndefinedTileError,
 )
 
+def _parse_bool(value: str) -> bool:
+    return value.lower() in ("true", "1", "yes")
 
 class Tileset:
     """Представление атласа тайлов"""
     def __init__(self, name="default"):
         self.name = name
         self.tiles = {}  # {tile_id: full_texture_path}
+        self.solid_tiles = {} # {tile_id: is_solid}
 
     @staticmethod
     def load(file_path):
@@ -61,18 +64,22 @@ class Tileset:
             if not os.path.exists(full_path):
                 raise DSLResourceNotFoundError(t_line_num, tile_id, full_path)
 
+            is_solid = _parse_bool(t_tokens[2]) if len(t_tokens) >= 3 else False
+
             tileset.tiles[tile_id] = full_path
+            tileset.solid_tiles[tile_id] = is_solid
 
         return tileset
 
 
 class SceneConfig:
-    def __init__(self, name="default", rows=0, cols=0, grid=None, tileset=None):
+    def __init__(self, name="default", rows=0, cols=0, grid=None, tileset=None, solid_tiles=None):
         self.name = name
         self.rows = rows
         self.cols = cols
         self.grid = grid if grid is not None else []
         self.tiles = tileset if tileset is not None else {}
+        self.solid_tiles = solid_tiles if solid_tiles is not None else {}
         self.spawns = []
 
     @staticmethod
@@ -85,7 +92,8 @@ class SceneConfig:
             rows=0,
             cols=0,
             grid=[],
-            tileset={}
+            tileset={},
+            solid_tiles={}
         )
 
         base_dir = os.path.dirname(os.path.abspath(file_path))
@@ -132,6 +140,7 @@ class SceneConfig:
                     full_ts_path = tileset_path if os.path.isabs(tileset_path) else os.path.normpath(os.path.join(base_dir, tileset_path))
                     tileset_obj = Tileset.load(full_ts_path)
                     config.tiles = tileset_obj.tiles
+                    config.solid_tiles = tileset_obj.solid_tiles
                     i += 1
 
                 for r in range(config.rows):
@@ -159,15 +168,16 @@ class SceneConfig:
 
                 tileset_obj = Tileset.load(full_ts_path)
                 config.tiles = tileset_obj.tiles
+                config.solid_tiles = tileset_obj.solid_tiles
                 i += 1
                 continue
 
             elif command == 'spawn':
                 if len(tokens) < 4:
-                    raise DSLSyntaxError(
-                        line_num,
-                        "Команда 'spawn' требует аргументы: <object_type> <x> <y> [float_duration] [is_processing] [anim_path]"
-                    )
+                  raise DSLSyntaxError(
+                      line_num,
+                      "Команда 'spawn' требует аргументы: <object_type> <x> <y> [z=...] [behind_bg=...] [solid=...] [float_duration] [is_processing] [anim_path]"
+                  )
                 entity_type = tokens[1].lower()
                 try:
                     sx = float(tokens[2])
@@ -175,23 +185,47 @@ class SceneConfig:
                 except ValueError:
                     raise DSLSyntaxError(line_num, f"Координаты спавна должны быть числами: '{tokens[2]}', '{tokens[3]}'")
 
+                z_order = 0
+                behind_background = False
+                is_solid = True
+                positional_tail = []
+
+                for tok in tokens[4:]:
+                    if "=" in tok:
+                        key, val = tok.split("=", 1)
+                        key = key.strip().lower()
+                        val = val.strip()
+                        if key == "z":
+                            try:
+                                z_order = int(val)
+                            except ValueError:
+                                raise DSLSyntaxError(line_num, f"Параметр 'z' должен быть целым числом: '{val}'")
+                        elif key in ("behind_bg", "behind_background"):
+                            behind_background = _parse_bool(val)
+                        elif key in ("solid", "is_solid"):
+                            is_solid = _parse_bool(val)
+                        else:
+                            raise DSLSyntaxError(line_num, f"Неизвестный параметр спавна: '{key}'")
+                    else:
+                        positional_tail.append(tok)
+
                 duration = None
                 is_processing = True
                 anim_rel_path = None
 
-                if len(tokens) >= 6:
+                if len(positional_tail) >= 2:
                     try:
-                        duration = float(tokens[4])
-                        is_processing = tokens[5].lower() in ('true', '1', 'yes')
-                        if len(tokens) >= 7:
-                            anim_rel_path = tokens[6]
+                        duration = float(positional_tail[0])
+                        is_processing = _parse_bool(positional_tail[1])
+                        if len(positional_tail) >= 3:
+                            anim_rel_path = positional_tail[2]
                     except ValueError:
-                        anim_rel_path = tokens[4]
-                elif len(tokens) == 5:
+                        anim_rel_path = positional_tail[0]
+                elif len(positional_tail) == 1:
                     try:
-                        duration = float(tokens[4])
+                        duration = float(positional_tail[0])
                     except ValueError:
-                        anim_rel_path = tokens[4]
+                        anim_rel_path = positional_tail[0]
 
                 if anim_rel_path is None:
                     anim_rel_path = f"../assets/animations/{entity_type}.anim"
@@ -211,6 +245,9 @@ class SceneConfig:
                         "type": entity_type,
                         "x": sx,
                         "y": sy,
+                        "z": z_order,
+                        "behind_background": behind_background,
+                        "is_solid": is_solid,
                         "duration": duration,
                         "is_processing": is_processing,
                         "anim_path": full_anim_path,
@@ -250,6 +287,9 @@ class DSLInterpreter:
             entity_type = spawn_cmd["type"]
             x = spawn_cmd["x"]
             y = spawn_cmd["y"]
+            z = spawn_cmd.get("z", 0)
+            behind_bg = spawn_cmd.get("behind_background", False)
+            is_solid = spawn_cmd.get("is_solid", True)
             duration = spawn_cmd.get("duration")
             is_processing = spawn_cmd.get("is_processing", True)
             anim_path = spawn_cmd.get("anim_path")
@@ -259,13 +299,29 @@ class DSLInterpreter:
                 anim.frames_duration = duration
 
             if entity_type == "player":
-                player_instance = player_class(x=x, y=y, speed=300.0, is_processing=is_processing)
+                player_instance = player_class(
+                    x=x,
+                    y=y,
+                    speed=300.0,
+                    z=z,
+                    behind_background=behind_bg,
+                    is_solid=is_solid,
+                    is_processing=is_processing,
+                )
                 if anim:
                     player_instance.set_animation(anim)
                 created_entities.append(player_instance)
 
             elif entity_type == "platform":
-                platform = platform_class(x=x, y=y, animation=anim, is_processing=is_processing)
+                platform = platform_class(
+                    x=x,
+                    y=y,
+                    animation=anim,
+                    z=z,
+                    behind_background=behind_bg,
+                    is_solid=is_solid,
+                    is_processing=is_processing,
+                )
                 created_entities.append(platform)
 
         return player_instance, created_entities

@@ -12,6 +12,9 @@ class Entity:
         width: float = 128.0,
         height: float = 128.0,
         scale: float = 1.0,
+        z: int = 0,
+        behind_background: bool = False,
+        is_solid: bool = True,
         is_processing: bool = True,
         entity_type: str = "entity",
     ):
@@ -21,7 +24,10 @@ class Entity:
         self.width = float(width)
         self.height = float(height)
         self.scale = float(scale)
-
+        self.z = int(z)
+        self.behind_background = bool(behind_background)
+        self.is_solid = bool(is_solid)
+        
         self.vx = 0.0
         self.vy = 0.0
         self.is_processing = is_processing
@@ -84,8 +90,26 @@ class Entity:
 class Player(Entity):
     """Класс управляемого персонажа игрока."""
 
-    def __init__(self, x: float, y: float, speed: float = 250.0, is_processing: bool = True):
-        super().__init__(x, y, is_processing=is_processing, entity_type="player")
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        speed: float = 250.0,
+        z: int = 0,
+        behind_background: bool = False,
+        is_solid: bool = True,
+        is_processing: bool = True,
+    ):
+        super().__init__(
+            x,
+            y,
+            z=z,
+            behind_background=behind_background,
+            is_solid=is_solid,
+            is_processing=is_processing,
+            entity_type="player",
+        )
+        
         self.speed = float(speed)
         self.jump_force = -450.0
         self.gravity = 980.0
@@ -160,9 +184,22 @@ class Platform(Entity):
         tex_id: int = None,
         width: int = 128,
         height: int = 64,
+        z: int = 0,
+        behind_background: bool = False,
+        is_solid: bool = True,
         is_processing: bool = True,
     ):
-        super().__init__(x, y, width=width, height=height, is_processing=is_processing, entity_type="platform")
+        super().__init__(
+            x,
+            y,
+            width=width,
+            height=height,
+            z=z,
+            behind_background=behind_background,
+            is_solid=is_solid,
+            is_processing=is_processing,
+            entity_type="platform",
+        )
 
         if animation:
             self.set_animation(animation)
