@@ -1,0 +1,13 @@
+Screen level_bridge 5 6
+tileset ../assets/tilesets/basic.tiles
+0 0 1 1 0 0
+0 1 0 0 1 0
+1 0 0 0 0 1
+0 1 0 0 1 0
+0 0 1 1 0 0
+
+spawn player 60 100 0.1 true ../assets/animations/player.anim
+spawn platform 40 260 1.0 true ../assets/animations/platform.anim
+spawn platform 230 260 1.0 true ../assets/animations/platform.anim
+spawn platform 420 260 1.0 false ../assets/animations/platform.anim
+spawn platform 580 210 1.0 true ../assets/animations/platform.anim

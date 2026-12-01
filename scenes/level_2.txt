@@ -1,0 +1,12 @@
+Screen level_stairs 5 6
+tileset ../assets/tilesets/basic.tiles
+1 0 0 0 0 1
+1 0 1 1 0 1
+1 0 0 0 0 1
+1 1 0 0 1 1
+1 1 1 1 1 1
+
+spawn player 80 420 0.1 true ../assets/animations/player.anim
+spawn platform 180 460 1.0 true ../assets/animations/platform.anim
+spawn platform 340 370 1.0 true ../assets/animations/platform.anim
+spawn platform 500 280 1.0 true ../assets/animations/platform.anim

@@ -1,8 +1,2 @@
-amimation player_idle 0.1 true 128 128
-frames 6
-../spr_player/player_0.png
-../spr_player/player_1.png
-../spr_player/player_2.png
-../spr_player/player_3.png
-../spr_player/player_4.png
-../spr_player/player_5.png
+animation player_idle 0.1 true 128 128 1.0
+spritesheet ../sprites/spr_player/player_sheet.png 7 1 7
