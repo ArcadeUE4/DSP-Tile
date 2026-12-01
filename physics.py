@@ -52,7 +52,7 @@ class PhysicsSystem:
 
                 if self.log_collisions and self._active_contacts.get(pair_key) != side:
                     obj_label = f"{other.entity_type}#{idx}"
-                    print(f"[COLLISION] Объект 'player' касается '{obj_label}' (сторона: {side})")
+                    print(f"[COLLISION] Объект 'player' касается '{obj_label}'")
             else:
                 if self.log_collisions and pair_key in self._active_contacts:
                     obj_label = f"{other.entity_type}#{idx}"
