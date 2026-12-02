@@ -10,5 +10,5 @@ GGGGGGGG
 
 spawn player 100 448 z=1 behind_bg=false solid=true 0.12 true ../assets/animations/player.anim
 spawn platform 448 416 z=-1 behind_bg=false solid=false target_scene=house spawn_x=160 spawn_y=448 1.0 true ../assets/animations/door.anim
-spawn platform 256 350 z=0 behind_bg=false solid=true 1.0 false ../assets/animations/platform.anim
-spawn platform 576 260 z=0 behind_bg=false solid=true 1.0 false ../assets/animations/platform.anim
+spawn platform 256 350 z=-1 behind_bg=false solid=true 1.0 false ../assets/animations/platform.anim
+spawn platform 576 260 z=-1 behind_bg=false solid=true 1.0 false ../assets/animations/platform.anim
