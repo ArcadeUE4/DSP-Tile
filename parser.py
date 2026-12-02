@@ -8,15 +8,18 @@ from exceptions import (
     DSLUndefinedTileError,
 )
 
+
 def _parse_bool(value: str) -> bool:
     return value.lower() in ("true", "1", "yes")
 
+
 class Tileset:
-    """Представление атласа тайлов"""
+    """Представление атласа тайлов."""
     def __init__(self, name="default"):
         self.name = name
-        self.tiles = {}  # {tile_id: full_texture_path}
-        self.solid_tiles = {} # {tile_id: is_solid}
+        self.tiles = {}        
+        self.solid_tiles = {}  
+        self.tile_uvs = {}     
 
     @staticmethod
     def load(file_path):
@@ -52,34 +55,61 @@ class Tileset:
             t_line_num, t_line = raw_lines[i]
             t_tokens = t_line.split()
             if len(t_tokens) < 2:
-                raise DSLSyntaxError(t_line_num, "Команда 'tiles' требует указания: '<id> <path>'.")
-            try:
-                tile_id = int(t_tokens[0])
-            except ValueError:
-                raise DSLSyntaxError(t_line_num, f"ID тайла должен быть числом: '{t_tokens[0]}'")
+                raise DSLSyntaxError(t_line_num, "Команда 'tiles' требует указания: '<id> <path> [is_solid]'.")
 
+            tile_id = t_tokens[0]
             tile_path = t_tokens[1]
+
+            if tile_path.lower() in ("none", "null", "-"):
+                is_solid = _parse_bool(t_tokens[2]) if len(t_tokens) >= 3 else False
+                tileset.tiles[tile_id] = None
+                tileset.solid_tiles[tile_id] = is_solid
+                tileset.tile_uvs[tile_id] = (0.0, 0.0, 1.0, 1.0)
+                continue
+
             full_path = tile_path if os.path.isabs(tile_path) else os.path.normpath(os.path.join(base_dir, tile_path))
 
             if not os.path.exists(full_path):
                 raise DSLResourceNotFoundError(t_line_num, tile_id, full_path)
 
-            is_solid = _parse_bool(t_tokens[2]) if len(t_tokens) >= 3 else False
+            if len(t_tokens) >= 6:
+                try:
+                    r_cell = int(t_tokens[2])
+                    c_cell = int(t_tokens[3])
+                    grid_rows = int(t_tokens[4])
+                    grid_cols = int(t_tokens[5])
+                except ValueError:
+                    raise DSLSyntaxError(t_line_num, "Координаты и размеры сетки тайла должны быть целыми числами.")
+
+                if not (0 <= r_cell < grid_rows and 0 <= c_cell < grid_cols):
+                    raise DSLSyntaxError(t_line_num, f"Ячейка ({r_cell}, {c_cell}) вне сетки {grid_rows}x{grid_cols}.")
+
+                is_solid = _parse_bool(t_tokens[6]) if len(t_tokens) >= 7 else False
+                u0 = c_cell / grid_cols
+                u1 = (c_cell + 1) / grid_cols
+                v1 = 1.0 - (r_cell / grid_rows)
+                v0 = 1.0 - ((r_cell + 1) / grid_rows)
+            else:
+                is_solid = _parse_bool(t_tokens[2]) if len(t_tokens) >= 3 else False
+                u0, v0, u1, v1 = 0.0, 0.0, 1.0, 1.0
 
             tileset.tiles[tile_id] = full_path
             tileset.solid_tiles[tile_id] = is_solid
+            tileset.tile_uvs[tile_id] = (u0, v0, u1, v1)
 
         return tileset
 
 
 class SceneConfig:
-    def __init__(self, name="default", rows=0, cols=0, grid=None, tileset=None, solid_tiles=None):
+    def __init__(self, name="default", rows=0, cols=0, grid=None, tileset=None, solid_tiles=None, tile_uvs=None, background_path=None):
         self.name = name
         self.rows = rows
         self.cols = cols
         self.grid = grid if grid is not None else []
         self.tiles = tileset if tileset is not None else {}
         self.solid_tiles = solid_tiles if solid_tiles is not None else {}
+        self.tile_uvs = tile_uvs if tile_uvs is not None else {}
+        self.background_path = background_path
         self.spawns = []
 
     @staticmethod
@@ -93,7 +123,9 @@ class SceneConfig:
             cols=0,
             grid=[],
             tileset={},
-            solid_tiles={}
+            solid_tiles={},
+            tile_uvs={},
+            background_path=None
         )
 
         base_dir = os.path.dirname(os.path.abspath(file_path))
@@ -130,18 +162,33 @@ class SceneConfig:
 
                 i += 1
 
-                if i < len(raw_lines) and raw_lines[i][1].lower().startswith("tileset"):
-                    ts_line_num, ts_line = raw_lines[i]
-                    ts_tokens = ts_line.split()
-                    if len(ts_tokens) < 2:
-                        raise DSLSyntaxError(ts_line_num, "Команда 'tileset' требует указания пути: 'tileset <path>'.")
+                while i < len(raw_lines) and raw_lines[i][1].lower().split()[0] in ("tileset", "background"):
+                    sub_line_num, sub_line = raw_lines[i]
+                    sub_tokens = sub_line.split()
+                    sub_cmd = sub_tokens[0].lower()
 
-                    tileset_path = ts_tokens[1]
-                    full_ts_path = tileset_path if os.path.isabs(tileset_path) else os.path.normpath(os.path.join(base_dir, tileset_path))
-                    tileset_obj = Tileset.load(full_ts_path)
-                    config.tiles = tileset_obj.tiles
-                    config.solid_tiles = tileset_obj.solid_tiles
-                    i += 1
+                    if sub_cmd == "tileset":
+                        if len(sub_tokens) < 2:
+                            raise DSLSyntaxError(sub_line_num, "Команда 'tileset' требует указания пути: 'tileset <path>'.")
+
+                        tileset_path = sub_tokens[1]
+                        full_ts_path = tileset_path if os.path.isabs(tileset_path) else os.path.normpath(os.path.join(base_dir, tileset_path))
+                        tileset_obj = Tileset.load(full_ts_path)
+                        config.tiles = tileset_obj.tiles
+                        config.solid_tiles = tileset_obj.solid_tiles
+                        config.tile_uvs = tileset_obj.tile_uvs
+                        i += 1
+
+                    elif sub_cmd == "background":
+                        if len(sub_tokens) < 2:
+                            raise DSLSyntaxError(sub_line_num, "Команда 'background' требует указания пути: 'background <path>'.")
+
+                        bg_path = sub_tokens[1]
+                        full_bg_path = bg_path if os.path.isabs(bg_path) else os.path.normpath(os.path.join(base_dir, bg_path))
+                        if not os.path.exists(full_bg_path):
+                            raise DSLResourceNotFoundError(sub_line_num, "background", full_bg_path)
+                        config.background_path = full_bg_path
+                        i += 1
 
                 for r in range(config.rows):
                     if i >= len(raw_lines):
@@ -150,12 +197,14 @@ class SceneConfig:
                     grid_line_num, grid_line = raw_lines[i]
                     row_tokens = grid_line.split()
 
-                    if len(row_tokens) != config.cols:
-                        raise DSLDimensionMismatchError(grid_line_num, config.cols, len(row_tokens), is_row=False)
-                    try:
-                        row_data = [int(val) for val in row_tokens]
-                    except ValueError:
-                        raise DSLSyntaxError(grid_line_num, "Элементы матрицы должны быть целочисленными")
+                    if len(row_tokens) == config.cols:
+                        row_data = row_tokens
+                    elif len(row_tokens) == 1 and len(grid_line) == config.cols:
+                        row_data = list(grid_line)
+                    else:
+                        actual_cols = len(grid_line) if len(row_tokens) == 1 else len(row_tokens)
+                        raise DSLDimensionMismatchError(grid_line_num, config.cols, actual_cols, is_row=False)
+
                     config.grid.append(row_data)
                     i += 1
                 continue
@@ -169,15 +218,27 @@ class SceneConfig:
                 tileset_obj = Tileset.load(full_ts_path)
                 config.tiles = tileset_obj.tiles
                 config.solid_tiles = tileset_obj.solid_tiles
+                config.tile_uvs = tileset_obj.tile_uvs
+                i += 1
+                continue
+
+            elif command == 'background':
+                if len(tokens) < 2:
+                    raise DSLSyntaxError(line_num, "Команда 'background' требует указания пути: 'background <path>'.")
+                bg_path = tokens[1]
+                full_bg_path = bg_path if os.path.isabs(bg_path) else os.path.normpath(os.path.join(base_dir, bg_path))
+                if not os.path.exists(full_bg_path):
+                    raise DSLResourceNotFoundError(line_num, "background", full_bg_path)
+                config.background_path = full_bg_path
                 i += 1
                 continue
 
             elif command == 'spawn':
                 if len(tokens) < 4:
-                  raise DSLSyntaxError(
-                      line_num,
-                      "Команда 'spawn' требует аргументы: <object_type> <x> <y> [z=...] [behind_bg=...] [solid=...] [float_duration] [is_processing] [anim_path]"
-                  )
+                    raise DSLSyntaxError(
+                        line_num,
+                        "Команда 'spawn' требует аргументы: <object_type> <x> <y> [z=...] [behind_bg=...] [solid=...] [target_scene=...] [spawn_x=...] [spawn_y=...] [float_duration] [is_processing] [anim_path]"
+                    )
                 entity_type = tokens[1].lower()
                 try:
                     sx = float(tokens[2])
@@ -188,6 +249,9 @@ class SceneConfig:
                 z_order = 0
                 behind_background = False
                 is_solid = True
+                target_scene = None
+                spawn_x = None
+                spawn_y = None
                 positional_tail = []
 
                 for tok in tokens[4:]:
@@ -204,6 +268,18 @@ class SceneConfig:
                             behind_background = _parse_bool(val)
                         elif key in ("solid", "is_solid"):
                             is_solid = _parse_bool(val)
+                        elif key == "target_scene":
+                            target_scene = val
+                        elif key == "spawn_x":
+                            try:
+                                spawn_x = float(val)
+                            except ValueError:
+                                raise DSLSyntaxError(line_num, f"Параметр 'spawn_x' должен быть числом: '{val}'")
+                        elif key == "spawn_y":
+                            try:
+                                spawn_y = float(val)
+                            except ValueError:
+                                raise DSLSyntaxError(line_num, f"Параметр 'spawn_y' должен быть числом: '{val}'")
                         else:
                             raise DSLSyntaxError(line_num, f"Неизвестный параметр спавна: '{key}'")
                     else:
@@ -248,6 +324,9 @@ class SceneConfig:
                         "z": z_order,
                         "behind_background": behind_background,
                         "is_solid": is_solid,
+                        "target_scene": target_scene,
+                        "spawn_x": spawn_x,
+                        "spawn_y": spawn_y,
                         "duration": duration,
                         "is_processing": is_processing,
                         "anim_path": full_anim_path,
@@ -273,7 +352,7 @@ class SceneConfig:
 
 
 class DSLInterpreter:
-    """Интерпретатор команд предметно-ориентированного языка (DSL)."""
+    """Интерпретатор команд предметно-ориентированного языка."""
 
     def __init__(self, renderer, tile_size: int = 128):
         self.renderer = renderer
@@ -290,6 +369,9 @@ class DSLInterpreter:
             z = spawn_cmd.get("z", 0)
             behind_bg = spawn_cmd.get("behind_background", False)
             is_solid = spawn_cmd.get("is_solid", True)
+            target_scene = spawn_cmd.get("target_scene")
+            spawn_x = spawn_cmd.get("spawn_x")
+            spawn_y = spawn_cmd.get("spawn_y")
             duration = spawn_cmd.get("duration")
             is_processing = spawn_cmd.get("is_processing", True)
             anim_path = spawn_cmd.get("anim_path")
@@ -307,9 +389,20 @@ class DSLInterpreter:
                     behind_background=behind_bg,
                     is_solid=is_solid,
                     is_processing=is_processing,
+                    target_scene=target_scene,
+                    spawn_x=spawn_x,
+                    spawn_y=spawn_y,
                 )
                 if anim:
-                    player_instance.set_animation(anim)
+                    player_instance.add_animation("idle", anim, set_active=True)
+
+                anim_dir = os.path.dirname(anim_path) if anim_path else ""
+                for state_name, filename in (("run", "player_run.anim"), ("jump", "player_jump.anim")):
+                    extra_path = os.path.join(anim_dir, filename)
+                    if os.path.exists(extra_path):
+                        extra_anim = animation_class.load(extra_path, self.renderer)
+                        player_instance.add_animation(state_name, extra_anim)
+
                 created_entities.append(player_instance)
 
             elif entity_type == "platform":
@@ -321,6 +414,9 @@ class DSLInterpreter:
                     behind_background=behind_bg,
                     is_solid=is_solid,
                     is_processing=is_processing,
+                    target_scene=target_scene,
+                    spawn_x=spawn_x,
+                    spawn_y=spawn_y,
                 )
                 created_entities.append(platform)
 

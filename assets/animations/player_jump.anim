@@ -1,0 +1,2 @@
+animation player_jump 0.15 false 16 16 4.0
+spritesheet ../sprites/player_sheet.png 2 1 6 0 4

@@ -41,8 +41,8 @@ class DSLDimensionMismatchError(DSLSyntaxError):
 
 class DSLUndefinedTileError(DSLError):
     """В сетке уровня используется ID тайла, который не был объявлен в блоке tiles."""
-    def __init__(self, tile_id, row, col):
-        super().__init__(f"Тайл с ID '{tile_id}' в позиции ({row}, {col}) не объявлен в блоке 'tiles'.")
+    def __init__(self, tile_id: str | int, row: int, col: int):
+        super().__init__(f"Неопределённый тайл '{tile_id}' в сетке на позиции [{row}, {col}].")
         self.tile_id = tile_id
         self.position = (row, col)
 

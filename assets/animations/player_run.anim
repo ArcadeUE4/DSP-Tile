@@ -1,0 +1,2 @@
+animation player_run 0.12 true 16 16 4.0
+spritesheet ../sprites/player_sheet.png 3 1 6 0 1

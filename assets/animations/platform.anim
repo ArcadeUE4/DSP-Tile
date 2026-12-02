@@ -1,2 +1,2 @@
-animation platform 1.0 false 128 64 1.0
-spritesheet ../sprites/ground.png 1 1 1
+animation platform 1.0 false 16 16 4.0
+spritesheet ../sprites/village.png 1 10 16 2 3

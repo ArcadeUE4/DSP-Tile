@@ -1,0 +1,13 @@
+Screen house 5 8
+tileset ../assets/tilesets/house.tiles
+background ../assets/sprites/Bg_village.png
+
+PPPPPPPP
+PWWWWWWP
+PWOWWSWP
+PWWWWLRP
+PPPPPPPP
+
+spawn player 160 448 z=1 behind_bg=false solid=true 0.12 true ../assets/animations/player.anim
+spawn platform 160 416 z=0 behind_bg=false solid=false target_scene=village spawn_x=448 spawn_y=448 1.0 true ../assets/animations/door.anim
+spawn platform 512 440 z=0 behind_bg=false solid=false 0.35 true ../assets/animations/pc.anim

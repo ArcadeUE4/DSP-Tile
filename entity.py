@@ -9,14 +9,17 @@ class Entity:
         self,
         x: float,
         y: float,
-        width: float = 128.0,
-        height: float = 128.0,
+        width: float = 32.0,
+        height: float = 32.0,
         scale: float = 1.0,
         z: int = 0,
         behind_background: bool = False,
         is_solid: bool = True,
         is_processing: bool = True,
         entity_type: str = "entity",
+        target_scene: str | None = None,
+        spawn_x: float | None = None,
+        spawn_y: float | None = None,
     ):
         self.entity_type = entity_type
         self.x = float(x)
@@ -27,7 +30,10 @@ class Entity:
         self.z = int(z)
         self.behind_background = bool(behind_background)
         self.is_solid = bool(is_solid)
-        
+        self.target_scene = target_scene
+        self.spawn_x = float(spawn_x) if spawn_x is not None else None
+        self.spawn_y = float(spawn_y) if spawn_y is not None else None
+
         self.vx = 0.0
         self.vy = 0.0
         self.is_processing = is_processing
@@ -99,6 +105,9 @@ class Player(Entity):
         behind_background: bool = False,
         is_solid: bool = True,
         is_processing: bool = True,
+        target_scene: str | None = None,
+        spawn_x: float | None = None,
+        spawn_y: float | None = None,
     ):
         super().__init__(
             x,
@@ -108,8 +117,11 @@ class Player(Entity):
             is_solid=is_solid,
             is_processing=is_processing,
             entity_type="player",
+            target_scene=target_scene,
+            spawn_x=spawn_x,
+            spawn_y=spawn_y,
         )
-        
+
         self.speed = float(speed)
         self.jump_force = -450.0
         self.gravity = 980.0
@@ -188,6 +200,9 @@ class Platform(Entity):
         behind_background: bool = False,
         is_solid: bool = True,
         is_processing: bool = True,
+        target_scene: str | None = None,
+        spawn_x: float | None = None,
+        spawn_y: float | None = None,
     ):
         super().__init__(
             x,
@@ -199,6 +214,9 @@ class Platform(Entity):
             is_solid=is_solid,
             is_processing=is_processing,
             entity_type="platform",
+            target_scene=target_scene,
+            spawn_x=spawn_x,
+            spawn_y=spawn_y,
         )
 
         if animation:

@@ -133,3 +133,16 @@ class PhysicsSystem:
         elif min_overlap == overlap_right and player.vx < 0:
             player.x = ox + ow
             player.vx = 0.0
+
+    def get_overlapping_portal(self, player, entities: list):
+        """Возвращает объект с цели сцены, если игрок пересекается с ним."""
+        if not player or not player.is_processing:
+            return None
+
+        p_bounds = player.get_bounds()
+        for other in entities:
+            if other is player or not getattr(other, "is_processing", True):
+                continue
+            if getattr(other, "target_scene", None) and self.check_aabb(p_bounds, other.get_bounds()):
+                return other
+        return None

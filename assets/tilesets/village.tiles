@@ -1,0 +1,7 @@
+tiles 6
+. none false
+G ../sprites/village.png 2 3 10 16 true
+= ../sprites/village.png 2 2 10 16 true
+B ../sprites/village.png 5 5 10 16 true
+F ../sprites/village.png 7 9 10 16 false
+T ../sprites/village.png 1 0 10 16 false

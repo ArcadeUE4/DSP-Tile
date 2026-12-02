@@ -8,7 +8,7 @@ from exceptions import (
 
 
 class SpriteAnimation:
-    """Управление спрайтами (единый spritesheet)"""
+    """Управление спрайтами"""
 
     def __init__(
         self,
@@ -22,16 +22,20 @@ class SpriteAnimation:
         height: int = 128,
         scale: float = 1.0,
         name: str = "default",
+        start_row: int = 0,
+        start_col: int = 0,
     ):
         """Инициализация анимации"""
         if frame_count < 1:
-            raise ValueError("Количество кадров должно быть >= 1")
+            raise ValueError("Количество кадров должно быть больше 1")
 
         self.name = name
         self.texture_id = texture_id
         self.frame_count = frame_count
         self.rows = max(1, rows)
         self.cols = max(1, cols)
+        self.start_row = max(0, start_row)
+        self.start_col = max(0, start_col)
 
         self.frames_duration = frame_duration
         self.looping = looping
@@ -45,8 +49,6 @@ class SpriteAnimation:
 
     def update(self, dt: float):
         """Обновляет кадр анимации
-        
-        param dt: Время, прошедшее с последнего обновления
         """
         if self.is_finished or self.frame_count <= 1:
             return
@@ -69,9 +71,10 @@ class SpriteAnimation:
         return self.texture_id
 
     def get_current_uv(self):
-        """Вычисляет UV-координаты текущего кадра."""
-        col = self.current_frame_index % self.cols
-        row = self.current_frame_index // self.cols
+        """Вычисляет UV-координаты текущего кадра с учётом начальной ячейки."""
+        base_index = self.start_row * self.cols + self.start_col + self.current_frame_index
+        col = base_index % self.cols
+        row = base_index // self.cols
 
         cell_w = 1.0 / self.cols
         cell_h = 1.0 / self.rows
@@ -132,7 +135,7 @@ class SpriteAnimation:
         if s_tokens[0].lower() != "spritesheet" or len(s_tokens) < 3:
             raise DSLSyntaxError(
                 s_line_num,
-                "Ожидалась 'spritesheet <path> <frame_count> [rows] [cols]'.",
+                "Ожидалась 'spritesheet <path> <frame_count> [rows] [cols] [start_row] [start_col]'.",
             )
 
         sheet_rel_path = s_tokens[1]
@@ -140,8 +143,10 @@ class SpriteAnimation:
             frame_count = int(s_tokens[2])
             rows = int(s_tokens[3]) if len(s_tokens) >= 4 else 1
             cols = int(s_tokens[4]) if len(s_tokens) >= 5 else frame_count
+            start_row = int(s_tokens[5]) if len(s_tokens) >= 6 else 0
+            start_col = int(s_tokens[6]) if len(s_tokens) >= 7 else 0
         except ValueError:
-            raise DSLSyntaxError(s_line_num, "Количество кадров, строк и столбцов должно быть целыми числами.")
+            raise DSLSyntaxError(s_line_num, "Количество кадров, строк, столбцов и смещение должны быть целыми числами.")
 
         full_sheet_path = (
             sheet_rel_path
@@ -166,4 +171,6 @@ class SpriteAnimation:
             height=height,
             scale=scale,
             name=name,
+            start_row=start_row,
+            start_col=start_col,
         )

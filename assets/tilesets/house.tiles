@@ -1,0 +1,8 @@
+tiles 7
+. none false
+W ../sprites/house.png 0 1 4 16 false
+P ../sprites/house.png 3 1 4 16 true
+O ../sprites/house.png 0 11 4 16 false
+S ../sprites/house.png 1 13 4 16 false
+L ../sprites/house.png 3 14 4 16 false
+R ../sprites/house.png 3 15 4 16 false

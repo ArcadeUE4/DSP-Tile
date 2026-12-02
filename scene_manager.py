@@ -38,6 +38,10 @@ class SceneManager:
         param directory: путь к папке со сценами
         
         """
+        if not os.path.isabs(directory) and not os.path.exists(directory):
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            directory = os.path.join(base_dir, directory)
+
         if not os.path.exists(directory):
             return
 
@@ -55,7 +59,12 @@ class SceneManager:
 
         """
         if name not in self.scenes:
-            raise KeyError(f"Сцена с именем '{name}' не зарегистрирована")
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            candidate = os.path.join(base_dir, "scenes", f"{name}.txt")
+            if os.path.exists(candidate):
+                self.register_scene(name, candidate)
+            else:
+                raise KeyError(f"Сцена с именем '{name}' не зарегистрирована (искали: {candidate})")
 
         file_path = self.scenes[name]
         print(f"Загрузка сцены '{name}' из {file_path}...")
@@ -67,7 +76,7 @@ class SceneManager:
         self.player = None
 
         self.tileset = config.tiles
-        self.renderer.load_tileset(config.tiles)
+        self.renderer.load_tileset(config.tiles, config.tile_uvs)
 
         win_w = config.cols * self.tile_size
         win_h = config.rows * self.tile_size

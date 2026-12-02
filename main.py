@@ -7,7 +7,7 @@ from engine import GameApp
 
 def print_banner():
     print("=" * 38)
-    print("   2D Platformer Engine — Level Viewer")
+    print("   Level Viewer")
     print("=" * 38)
 
 
@@ -46,7 +46,7 @@ def main():
         script_path = select_scene_interactive()
 
     if not os.path.exists(script_path):
-        print(f"[ОШИБКА] Файл сценария '{script_path}' не найден!")
+        print(f"[ERROR] Файл сценария '{script_path}' не найден!")
         sys.exit(1)
 
     try:
@@ -62,17 +62,17 @@ def main():
         for entity in viewer.scene_manager.entities:
             entity.is_processing = False
 
-        print("[ИНФО] Режим предпросмотра уровня: объекты зафиксированы. F1 — границы объектов, ESC — выход.")
+        print("[ERROR] Режим предпросмотра уровня: объекты зафиксированы. F1 — границы объектов, ESC — выход.")
         viewer.run()
 
     except DSLError as e:
-        print(f"\n[ОШИБКА DSL] {e}\n")
+        print(f"\n[DSL EEROR] {e}\n")
         sys.exit(1)
     except Exception as e:
-        print(f"\n[НЕПРЕДВИДЕННАЯ ОШИБКА] {e}\n")
+        print(f"\n[EXECPTION ERROR] {e}\n")
         sys.exit(1)
 
-    print("[ИНФО] Просмотр завершён.")
+    print("[INFO] Просмотр завершён.")
 
 
 if __name__ == "__main__":
