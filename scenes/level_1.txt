@@ -6,7 +6,6 @@ tileset ../assets/tilesets/basic.tiles
 1 1 0 0 1 1
 1 1 1 1 1 1
 
-spawn player 80 420 0.1 true ../assets/animations/player.anim
-spawn platform 180 460 1.0 true ../assets/animations/platform.anim
-spawn platform 340 370 1.0 true ../assets/animations/platform.anim
-spawn platform 500 280 1.0 true ../assets/animations/platform.anim
+spawn player 150 80 z=1 behind_bg=false solid=true 0.1 true ../assets/animations/player.anim
+spawn platform 200 320 z=0 behind_bg=false solid=true 1.0 true ../assets/animations/platform.anim
+spawn platform 380 260 z=-1 behind_bg=true solid=false 1.0 true ../assets/animations/platform.anim

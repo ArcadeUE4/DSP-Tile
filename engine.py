@@ -106,6 +106,14 @@ class GameApp:
                     self.player.is_grounded = False
 
                 self.player.update(dt, floor_y=float(world_h))
+                self.player.update(dt, floor_y=float(world_h))
+                if active_config:
+                    self.physics.resolve_tilemap_collisions(
+                        self.player,
+                        active_config.grid,
+                        active_config.solid_tiles,
+                        self.tile_size,
+                    )
                 self.physics.resolve_player_collisions(self.player, self.scene_manager.entities)
 
             for entity in self.scene_manager.entities:
